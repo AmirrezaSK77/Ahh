@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { margin: 0; overflow: hidden; background: #0a0a1a; }
+    canvas { display: block; }
+    .info {
+      position: fixed;
+      bottom: 20px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: rgba(255,255,255,0.2);
+      font-family: Arial;
+      font-size: 14px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="info">🔄 با ماوس بچرخان | اسکرول برای زوم</div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+    import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+
+    // --- صحنه، دوربین، رندر ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a1a);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 2, 12);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    document.body.appendChild(renderer.domElement);
+
+    // --- کنترلر ---
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.2;
+    controls.minDistance = 4;
+    controls.maxDistance = 25;
+
+    // --- نورپردازی ---
+    const ambientLight = new THREE.AmbientLight(0x222244, 0.5);
+    scene.add(ambientLight);
+
+    const mainLight = new THREE.DirectionalLight(0xffffff, 2);
+    mainLight.position.set(5, 8, 5);
+    mainLight.castShadow = true;
+    scene.add(mainLight);
+
+    const fillLight = new THREE.DirectionalLight(0x4488ff, 0.8);
+    fillLight.position.set(-5, 0, 5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xff66aa, 0.5);
+    rimLight.position.set(0, -3, -8);
+    scene.add(rimLight);
+
+    // --- ذرات پس‌زمینه (جلوه فضایی) ---
+    const starsGeometry = new THREE.BufferGeometry();
+    const starCount = 1500;
+    const positions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount * 3; i++) {
+      positions[i] = (Math.random() - 0.5) * 200;
+    }
+    starsGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const starsMaterial = new THREE.PointsMaterial({
+      color: 0x4488ff,
+      size: 0.15,
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending
+    });
+    const stars = new THREE.Points(starsGeometry, starsMaterial);
+    scene.add(stars);
+
+    // --- بارگذاری فونت و ساخت متن ---
+    const loader = new FontLoader();
+    loader.load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
+      
+      // ---- متن اصلی: "ایران گیم کبیر" ----
+      const mainTextGeo = new TextGeometry('ایران گیم کبیر', {
+        font: font,
+        size: 1.2,
+        height: 0.4,
+        curveSegments: 12,
+        bevelEnabled: true,
+        bevelThickness: 0.08,
+        bevelSize: 0.04,
+        bevelSegments: 8
+      });
+      mainTextGeo.computeBoundingBox();
+      const centerX = (mainTextGeo.boundingBox.max.x + mainTextGeo.boundingBox.min.x) / 2;
+      
+      // متریال آبی درخشان با جلوه فلزی
+      const mainMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x2266ff,
+        metalness: 0.3,
+        roughness: 0.2,
+        clearcoat: 0.4,
+        clearcoatRoughness: 0.3,
+        emissive: 0x1133aa,
+        emissiveIntensity: 0.15,
+        envMapIntensity: 1.0
+      });
+      
+      const mainText = new THREE.Mesh(mainTextGeo, mainMaterial);
+      mainText.position.set(-centerX, 0.6, 0);
+      mainText.castShadow = true;
+      scene.add(mainText);
+
+      // ---- زیرنویس: "@AMIRREZASK12" ----
+      const subTextGeo = new TextGeometry('@AMIRREZASK12', {
+        font: font,
+        size: 0.4,
+        height: 0.15,
+        curveSegments: 8,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.02,
+        bevelSegments: 6
+      });
+      subTextGeo.computeBoundingBox();
+      const subCenterX = (subTextGeo.boundingBox.max.x + subTextGeo.boundingBox.min.x) / 2;
+      
+      const subMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x88bbff,
+        metalness: 0.2,
+        roughness: 0.3,
+        emissive: 0x4488ff,
+        emissiveIntensity: 0.08,
+        transparent: true,
+        opacity: 0.85
+      });
+      
+      const subText = new THREE.Mesh(subTextGeo, subMaterial);
+      subText.position.set(-subCenterX, -0.7, 0);
+      subText.castShadow = true;
+      scene.add(subText);
+
+      // ---- حلقه نورانی دور متن (جلوه ویژه) ----
+      const ringGeometry = new THREE.TorusGeometry(2.8, 0.03, 16, 100);
+      const ringMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x4488ff,
+        emissive: 0x2266ff,
+        emissiveIntensity: 0.5,
+        transparent: true,
+        opacity: 0.3,
+        roughness: 0.1,
+        metalness: 0.8
+      });
+      const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+      ring.position.set(0, 0.1, -0.5);
+      ring.rotation.x = Math.PI / 3;
+      scene.add(ring);
+
+      // حلقه دوم کوچک‌تر
+      const ring2Geometry = new THREE.TorusGeometry(2.4, 0.02, 16, 100);
+      const ring2Material = new THREE.MeshPhysicalMaterial({
+        color: 0x88ddff,
+        emissive: 0x4488ff,
+        emissiveIntensity: 0.3,
+        transparent: true,
+        opacity: 0.2,
+        roughness: 0.2,
+        metalness: 0.6
+      });
+      const ring2 = new THREE.Mesh(ring2Geometry, ring2Material);
+      ring2.position.set(0, -0.2, -0.3);
+      ring2.rotation.x = -Math.PI / 4;
+      ring2.rotation.y = 0.5;
+      scene.add(ring2);
+
+      // انیمیشن حلقه‌ها
+      function animateRings() {
+        ring.rotation.z += 0.005;
+        ring2.rotation.z -= 0.007;
+        ring2.rotation.y += 0.003;
+        requestAnimationFrame(animateRings);
+      }
+      animateRings();
+    });
+
+    // --- کف پلکسی شیشه‌ای (انعکاس) ---
+    const floorGeometry = new THREE.PlaneGeometry(20, 20);
+    const floorMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x1122aa,
+      transparent: true,
+      opacity: 0.08,
+      roughness: 0.1,
+      metalness: 0.9,
+      side: THREE.DoubleSide
+    });
+    const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.2;
+    scene.add(floor);
+
+    // --- انیمیشن اصلی (چرخش خودکار + ستاره‌ها) ---
+    function animate() {
+      requestAnimationFrame(animate);
+      
+      controls.update(); // autoRotate فعاله
+      
+      // چرخش آهسته ستاره‌ها
+      stars.rotation.y += 0.0001;
+      stars.rotation.x += 0.00005;
+      
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // --- تغییر اندازه پنجره ---
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+  </script>
+</body>
+</html>
